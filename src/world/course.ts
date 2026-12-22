@@ -151,6 +151,7 @@ export class Course {
   halfWidth(d: number) { const [a, b, t] = this.at(d); return lerp(a.halfW, b.halfW, t); }
   lane(d: number) { const [a, b, t] = this.at(d); return lerp(a.lane, b.lane, t); }
   grade(d: number) { const [a, b, t] = this.at(d); return lerp(a.grade, b.grade, t); }
+  ice(d: number) { const [a, b, t] = this.at(d); return lerp(a.ice, b.ice, t); }
   biomeAt(d: number): BiomeId { return this.at(d)[1].biome.id; }
   laneX(d: number) { return this.center(d) + this.lane(d); }
 

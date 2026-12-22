@@ -13,7 +13,7 @@ export interface Projectile { obj: Obj; from: V3; to: V3; t: number; T: number; 
 
 /** The hunter. It never tires, it only gets closer. */
 export class Troll {
-  gap = 46;
+  gap = 30;
   speed = 0;
   x = 0;
   danger = false;
@@ -154,7 +154,7 @@ export class Game {
     t.heat += (clamp(1 - (t.gap - 8) / 52) - t.heat) * damp(3, dt);
     const danger = t.gap < 34;
     if (danger !== t.danger) { t.danger = danger; ev.push({ t: 'danger', on: danger }); }
-    if (t.gap <= 2.5) {
+    if (t.gap <= 4) {
       p.mode = 'caught'; this.over = true;
       this.score.bank(ev);
       ev.push({ t: 'caught' });
