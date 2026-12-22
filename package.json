@@ -1,0 +1,27 @@
+{
+  "name": "trollskred",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trollskred – a downhill ski chase. You woke the troll. Now ski.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "5.3.1",
+    "@fontsource/grenze-gotisch": "5.3.1",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/three": "0.180.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "3.2.7"
+  }
+}
