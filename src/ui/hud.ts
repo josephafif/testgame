@@ -34,7 +34,8 @@ export class Hud {
   private set(k: string, v: string | number, fn: () => void) { if (this.memo.get(k) !== v) { this.memo.set(k, v); fn(); } }
 
   reset() { this.memo.clear(); this.shown = 0; this.calls.textContent = ''; this.hint(null); this.width = 0; }
-  show(on: boolean) { this.root.classList.toggle('off', !on); this.root.style.visibility = on ? '' : 'hidden'; }
+  private on: boolean | null = null;
+  show(on: boolean) { if (on === this.on) return; this.on = on; this.root.classList.toggle('off', !on); this.root.style.visibility = on ? '' : 'hidden'; }
 
   update(g: Game, dt: number) {
     const s = g.score, target = s.total; this.shown += (target - this.shown) * Math.min(1, dt * 11); if (target - this.shown < 1.5) this.shown = target;

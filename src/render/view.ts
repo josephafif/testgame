@@ -190,7 +190,7 @@ export class View {
     const sx = Math.sin(this.camYaw), cz = Math.cos(this.camYaw), grd = clamp(c.grade(d), 0.1, 0.7), dist = 4.9 + tall * 2.0 + clamp(p.speed / 45) * 1.3 + (p.boosting ? 0.9 : 0) + heat * 1.1, h = 2.0 + tall * 0.9 + this.hush * 1.1 + heat * 0.5;
     a.set(pos.x - sx * dist, this.camY + dist * grd * 0.72 + h, pos.z + cz * dist);
     const la = 8 + clamp(p.speed / 40) * 4; l.set(pos.x + sx * la, this.camY - la * grd * 0.95 + 0.15 - this.hush * 0.8, pos.z - cz * la);
-    if (this.back > 0.01) { a.lerp(this.L.set(pos.x + sx * 5.5, this.camY + 1.5, pos.z - cz * 5.5), smoothstep(0, 1, this.back)); l.lerp(this.L.set(pos.x - sx * 20, this.camY + 6.5, pos.z + cz * 20), smoothstep(0, 1, this.back)); }
+    if (this.back > 0.01) { a.lerp(this.L.set(pos.x + sx * 5.5, this.camY + 1.5, pos.z - cz * 5.5), smoothstep(0, 1, this.back)); l.lerp(this.L.set(pos.x - sx * 20, this.camY + 4.6, pos.z + cz * 20), smoothstep(0, 1, this.back)); }
     let fov = 60 + tall * 14 + clamp((p.speed - 14) / 32) * 15 + this.post.comp.uniforms.uBlur.value * 7, roll = -p.steer * 0.045 * clamp(p.speed / 30);
 
     const wide = clamp((this.aspect - 0.9) / 0.9);

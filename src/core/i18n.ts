@@ -21,6 +21,7 @@ const T = {
   hJump: ['Håll {sp}, släpp vid kanten', 'Hold {sp}, let go at the lip'], hJumpT: ['Håll höger tumme, släpp vid kanten', 'Hold your right thumb, let go at the lip'],
   hAir: ['I luften: {d} volt, {l} {r} snurr. Släpp för att landa', 'In the air: {d} flips, {l} {r} spins. Let go to land'], hAirT: ['I luften: dra nedåt för volt, åt sidan för snurr. Släpp för att landa', 'In the air: drag down to flip, sideways to spin. Let go to land'],
   hBoost: ['{sh} bränner lyktan för fart', '{sh} burns the lantern for speed'], hBoostT: ['Ljuset nere till höger ger fart', 'The candle on the right gives you speed'],
+  hLook: ['Håll {c} för att titta bakåt', 'Hold {c} to look back'], hLookT: ['Håll fingret på trollmätaren för att titta bakåt', 'Hold your finger on the troll meter to look back'],
   hTroll: ['Trick ger ljus, ljus ger fart, fart håller dig fri', 'Tricks make light, light makes speed, speed keeps you free'],
   space: ['mellanslag', 'space'], shift: ['skift', 'shift'],
   k1: ['Sväng', 'Turn'], k2: ['Huka och hoppa', 'Crouch and jump'], k3: ['Volt i luften, bromsa på marken', 'Flip in the air, brake on snow'], k4: ['Framåtvolt', 'Frontflip'], k5: ['Bränn lyktan', 'Burn the lantern'], k6: ['Titta bakåt', 'Look back'], k7: ['Paus', 'Pause'], k8: ['Grepp: håll hoppknappen i luften', 'Grab: hold jump in the air'],

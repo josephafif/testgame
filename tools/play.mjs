@@ -24,6 +24,8 @@ for (const s of steps) {
     for (let i = 0; i < 400000 && a.game.player.d < d && a.state === 'run'; i++) a.step(); a.view.snap(); a.view.fade = 0;
   }, Number(v)); await adv(500); }
   else if (k === 'gap') { await page.evaluate((v) => { const a = window.trollskred, q = a.pilot; a.pilot = (g) => { g.troll.gap = v; return q(g); }; a.game.troll.heat = Math.min(1, Math.max(0, 1 - (v - 8) / 52)); for (let i = 0; i < 80; i++) a.step(); a.view.snap(); }, Number(v)); await adv(450); }
+  else if (k === 'intro') { await page.evaluate(() => window.trollskred.play(false, true)); for (let i = 0; i < 6; i++) { await page.evaluate(() => { const a = window.trollskred; a.skip = 0; window.adv(150); window.adv(200, 50); }); await shot(`intro-${i}`); } continue; }
+  else if (k === 'back2') { await page.evaluate(() => { window.trollskred.input.lookBack = true; Object.defineProperty(window.trollskred.input, 'lookBack', { get: () => true, set() {} }); }); await adv(500); await shot('lookback'); continue; }
   else if (k === 'calm') await page.evaluate(async (v) => { const a = window.trollskred, { Bot } = await import('/src/sim/bot.ts'), b = new Bot(); a.pilot = (g) => { const c = b.control(g); g.troll.gap = v; return { x: c.x, y: 0, jump: false, boost: false }; }; }, Number(v));
   else if (k === 'strip') { for (let i = 0; i < 6; i++) { await adv(100); await shot(`strip-${v}-${i}`); } continue; }
   else if (k === 'wait') await adv(Number(v));

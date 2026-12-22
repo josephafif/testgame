@@ -55,9 +55,9 @@ export class Music {
 
   private mix(t: number) {
     const { drive: d, danger: x, air, title } = this.mood, s = (n: GainNode, v: number, k = 0.5) => n.gain.setTargetAtTime(v, t, k);
-    s(this.g.drone, title ? 0.5 : 0.34); s(this.g.harp, title ? 0.75 : 0.62 - air * 0.15); s(this.g.bass, title ? 0 : 0.62 * (1 - air * 0.7), 0.15);
-    s(this.g.drum, title ? 0 : (0.36 + d * 0.5) * (1 - air * 0.8), 0.12); s(this.g.shaker, title ? 0 : (0.1 + d * 0.5) * (1 - air * 0.4)); s(this.g.lead, title ? 0.0 : 0.12 + d * 0.55, 0.8);
-    s(this.g.pad, title ? 0.35 : 0.2 + air * 0.5, 0.4); s(this.g.dread, x * 0.95, 0.5);
+    s(this.g.drone, title ? 0.85 : 0.3); s(this.g.harp, title ? 1.7 : 1.35 - air * 0.25); s(this.g.bass, title ? 0 : 0.24 * (1 - air * 0.7), 0.15);
+    s(this.g.drum, title ? 0 : (0.15 + d * 0.2) * (1 - air * 0.8), 0.12); s(this.g.shaker, title ? 0 : (0.12 + d * 0.42) * (1 - air * 0.4)); s(this.g.lead, title ? 0.0 : 0.38 + d * 0.72, 0.8);
+    s(this.g.pad, title ? 0.8 : 0.42 + air * 0.6, 0.4); s(this.g.dread, x * 0.4, 0.5);
     this.filter.frequency.setTargetAtTime(air > 0.5 ? 1700 : 16000, t, air > 0.5 ? 0.18 : 0.06);
   }
 

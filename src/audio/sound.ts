@@ -26,7 +26,7 @@ export class Sound {
     const gust = 0.85 + 0.15 * Math.sin(t * 1.7) * Math.sin(t * 0.6), air = f.mode === 'air';
     set(L.wind, (f.title ? 0.05 : 0.03 + sp * sp * 0.27 * (air ? 1.35 : 1)) * gust, 260 + sp * 900 + (air ? 250 : 0), 0.15);
     set(L.hiss, f.mode === 'ground' && !f.title ? 0.012 + sp * 0.05 + clamp(Math.abs(f.slip) * 2.6) * 0.24 * (0.3 + sp) : 0, f.ice > 0.5 ? 4600 : 1700 + Math.abs(f.slip) * 2400, 0.045);
-    set(L.rumble, f.title ? 0 : clamp(1 - f.gap / 90) ** 1.5 * 0.95 + (f.mode === 'tumble' ? 0.35 : 0), 70 + f.heat * 110, 0.2);
+    set(L.rumble, f.title ? 0 : clamp(1 - f.gap / 90) ** 1.5 * 0.7 + (f.mode === 'tumble' ? 0.35 : 0), 70 + f.heat * 110, 0.2);
     set(L.fire, f.boost ? 0.3 : 0, 500 + sp * 900, 0.07); set(L.grind, f.mode === 'grind' ? 0.34 : 0, 700 + sp * 700, 0.02);
     const m: Mood = { drive: f.drive, danger: f.title ? 0 : f.heat, air: air ? 1 : 0, title: f.title }; this.music.mood = m; if (!f.paused) this.music.tick(t + 0.16);
   }
@@ -58,7 +58,7 @@ export class Sound {
   boost(on: boolean) { if (on) { this.burst({ f: 220, f2: 2600, v: 0.55, a: 0.03, len: 0.5, wet: 0.25 }); this.tone({ f: 110, f2: 330, v: 0.24, len: 0.35, type: 'sawtooth' }); } else this.burst({ f: 1400, f2: 260, v: 0.16, len: 0.3 }); }
   grind() { this.tone({ f: 340, f2: 210, v: 0.22, len: 0.08, type: 'square' }); this.burst({ f: 1800, q: 5, v: 0.25, len: 0.07 }); }
   slam(k: number) { if (k < 0.03) return; this.tone({ f: 74, f2: 27, v: 0.9 * k, len: 0.5 }); this.burst({ f: 420, f2: 80, v: 0.55 * k, len: 0.4, type: 'lowpass' }); }
-  boulder(k: number) { this.tone({ f: 95, f2: 28, v: 0.95 * k, len: 0.6 }); this.burst({ f: 900, f2: 90, v: 0.8 * k, len: 0.7, type: 'lowpass', wet: 0.3 }); }
+  boulder(k: number) { this.tone({ f: 95, f2: 28, v: 0.8 * k, len: 0.6 }); this.burst({ f: 900, f2: 90, v: 0.8 * k, len: 0.7, type: 'lowpass', wet: 0.3 }); }
   whistle() { this.tone({ f: 900, f2: 260, v: 0.07, a: 0.4, len: 2.0, wet: 0.4 }); }
   /** Throat, chest and gravel. */
   roar(v = 1, len = 1.5) {

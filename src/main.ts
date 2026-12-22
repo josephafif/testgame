@@ -89,7 +89,7 @@ class App {
   }
   private play(daily: boolean, intro: boolean) {
     if (daily) this.load(hashString('trollskred ' + today()), true); else if (!intro || this.daily) this.load((Math.random() * 2 ** 31) | 0, false);
-    this.view.cabin = 0; this.menus.close(); this.state = 'run'; this.frame2(); this.hud.reset(); this.hud.show(true); this.input.enabled = true; this.input.reset(); this.hintT = 0; this.hintNow = null; this.steerT = 0; this.after = 0;
+    this.view.cabin = 0; this.menus.close(); this.state = 'run'; this.frame2(); this.hud.reset(); this.hud.show(!intro); this.input.enabled = true; this.input.reset(); this.hintT = 0; this.hintNow = null; this.steerT = 0; this.after = 0;
     if (intro) { this.view.cut('intro'); this.sound?.roar(0.75, 1.5); this.view.roarNow(1.1); } else { this.view.jumpTo('chase'); this.view.snap(); this.view.fade = 0.7; this.view.troll.awake = 1; }
     if (daily) this.hud.call(t('daily'), today(), 'minor');
   }
@@ -147,9 +147,9 @@ class App {
     this.hintT -= dt; if (this.hintNow && this.hintT <= 0) { if (this.hintNow === 'hTroll') this.learn('hTroll'); this.hintNow = null; this.hud.hint(null); this.hintT = 1.2; }
     if (this.hintNow || this.hintT > 0 || g.time < 1.4 || g.over) return;
     let k: Key | null = null;
-    if (!this.known('hSteer')) k = 'hSteer'; else if (!this.known('hJump')) k = 'hJump'; else if (!this.known('hAir')) k = p.mode === 'air' || g.time > 14 ? 'hAir' : null; else if (!this.known('hBoost')) k = g.glow > 30 ? 'hBoost' : null; else if (!this.known('hTroll')) k = g.troll.danger ? 'hTroll' : null;
+    if (!this.known('hSteer')) k = 'hSteer'; else if (!this.known('hJump')) k = 'hJump'; else if (!this.known('hAir')) k = p.mode === 'air' || g.time > 14 ? 'hAir' : null; else if (!this.known('hBoost')) k = g.glow > 30 ? 'hBoost' : null; else if (!this.known('hTroll')) k = g.troll.danger ? 'hTroll' : null; else if (!this.known('hLook')) k = g.troll.gap < 80 ? 'hLook' : null;
     if (!k) return; const touch = this.input.touch, tk = (k === 'hTroll' ? k : touch ? k + 'T' : k) as Key;
-    this.hintNow = k; this.hintT = k === 'hTroll' ? 4 : 7; this.hud.hint(t(tk, { l: kbd('A'), r: kbd('D'), sp: kbd(t('space')), d: kbd('S'), sh: kbd(t('shift')) }));
+    this.hintNow = k; this.hintT = k === 'hTroll' ? 4 : 7; this.hud.hint(t(tk, { l: kbd('A'), r: kbd('D'), sp: kbd(t('space')), d: kbd('S'), sh: kbd(t('shift')), c: kbd('C') }));
   }
 
   // ------------------------------------------------------------------- loop
@@ -164,7 +164,8 @@ class App {
     this.slowT -= real; if (this.slowT <= 0) this.slow += (1 - this.slow) * Math.min(1, real * 9); const dt = real * this.slow;
     if (this.state === 'run') {
       this.acc += dt; let c = IDLE; while (this.acc >= DT && this.state === 'run') { this.acc -= DT; c = this.step(); }
-      if (this.state === 'run') { this.view.lookBack = this.input.lookBack || this.holdLook; this.hud.update(this.game, real); this.teach(real, c); }
+      if (this.state === 'run') { this.view.lookBack = this.input.lookBack || this.holdLook; if (this.view.lookBack) this.learn('hLook');
+        this.hud.show(this.view.shot === 'chase'); this.hud.update(this.game, real); this.teach(real, c); }
     } else { this.input.read(); if (this.state === 'caught' && this.after > 2) this.showResults(); }
     this.view.frame(dt, this.prev, this.state === 'run' ? this.acc / DT : 1); this.feel(real); this.pace(raw);
   }
