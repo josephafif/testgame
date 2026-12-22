@@ -420,9 +420,9 @@ export class Course {
       if (!this.blocked(x, d, 1)) this.add('rune', x, d, { r: 0.7, h: 2.4, s: r.range(0.9, 1.4), rot: r.range(-0.4, 0.4), hit: 'solid' });
     }
     if (b.id === 'village') {
-      const n = r.int(1, 2);
+      const n = Math.round(L / 30);
       for (let i = 0; i < n; i++) {
-        const d = r.range(d0 + 6, d1 - 6), side = r.sign(), x = this.center(d) + side * (this.halfWidth(d) + r.range(5, 20));
+        const d = r.range(d0 + 6, d1 - 6), side = r.sign(), x = this.center(d) + side * (this.halfWidth(d) + r.range(3.5, 17));
         if (this.blocked(x, d, 6) || this.nearCabin(x, d)) continue;
         this.add('cabin', x, d, { y: this.terrain(x, d) - 0.3, r: 4.4, h: 4, rot: -this.yawAt(d) + side * r.range(0.9, 1.6), v: r.next(), hit: 'solid' });
         if (r.chance(0.6)) this.add('woodpile', x - side * 6.5, d + r.range(-2, 2), { rot: -this.yawAt(d), r: 1, h: 1.1, hit: 'none' });

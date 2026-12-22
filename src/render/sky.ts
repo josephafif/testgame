@@ -76,7 +76,6 @@ export class Sky {
           // Range behind range, each sinking into the mist of the valley.
           float az = atan(d.x, -d.z) / 6.2831853 + 0.5;
           vec2 circ = normalize(d.xz + 1e-5);
-          float sunSide = sign(sin(atan(uSunDir.x, -uSunDir.z) - (az - 0.5) * 6.2831853) + 0.001);
           float toSun = pow(max(dot(circ, normalize(uSunDir.xz)), 0.0), 6.0);
           for (int i = 0; i < 3; i++) {
             float k = float(i), n = 13.0 + k * 6.0, amp = 0.165 - k * 0.022, base = -0.035 - k * 0.052;
@@ -84,6 +83,8 @@ export class Sky {
             vec3 pk = peaks(a2 * n, (d.y - base) / amp, n, 3.0 + k * 7.0);
             if (pk.x <= 0.0) continue;
             float edge = smoothstep(0.0, 0.012, pk.x), down = pk.x;
+            // Which flank the sun is on is a matter for the whole mountain, or light would split along a line.
+            float sunSide = clamp(sin(atan(uSunDir.x, -uSunDir.z) - (az - pk.y / n - 0.5) * 6.2831853) * 6.0, -1.0, 1.0);
             // The ridge line wanders on its way down and splits light from shade.
             vec2 face = vec2(a2 * n, d.y / amp);
             float wander = (texture2D(uNoise, vec2(face.y * 0.31 + pk.z * 0.17, pk.z * 0.13)).r - 0.5) * 1.3 * min(down, 0.8);

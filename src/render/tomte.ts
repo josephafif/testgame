@@ -20,11 +20,11 @@ function bodyGeo() {
   c.add(mirror(limb([0.17, 1.08, 0.0], [0.29, 1.15, 0.04], 0.05, 0.018)), SKIN, 0.03);
   c.add(warp(ring([0, 0.955, 0.0], 0.185, 0.062), (x, y, z) => Math.sin(Math.atan2(z, x) * 16 + y * 40) * 0.007), MITT, 0.02);
   const wave = (x: number, y: number) => Math.sin(x * 62 + Math.sin(y * 13) * 1.6) * 0.009;
-  c.add(warp(limb([0, 1.0, -0.12], [0, 0.6, -0.31], 0.2, 0.07), wave), BEARD, 0.035);
+  c.add(warp(limb([0, 0.95, -0.11], [0, 0.6, -0.31], 0.195, 0.07), wave), BEARD, 0.035);
   c.add(warp(ellipsoid([0, 0.86, -0.2], [0.23, 0.25, 0.14]), wave), BEARD, 0.05);
-  c.add(mirror(limb([0.03, 1.03, -0.25], [0.2, 0.96, -0.2], 0.06, 0.02)), 0xffffff, 0.02);
-  c.add(sphere([0, 1.075, -0.25], 0.078), 0xe58f76, 0.015);
-  c.add(mirror(sphere([0.105, 1.075, -0.175], 0.055)), 0xe8977c, 0.03);
+  c.add(mirror(limb([0.045, 0.985, -0.315], [0.235, 0.935, -0.215], 0.062, 0.018)), 0xffffff, 0.012);
+  c.add(ellipsoid([0, 1.06, -0.335], [0.092, 0.085, 0.088]), 0xe5795c, 0.012);
+  c.add(mirror(sphere([0.12, 1.06, -0.185], 0.06)), 0xe8876c, 0.03);
   return c.mesh([-0.5, 0.12, -0.5], [0.5, 1.36, 0.5], 0.0235);
 }
 
@@ -102,7 +102,10 @@ function ballGeo(h: Hat, s: Skis) {
 
 let cache: { body: THREE.BufferGeometry; arm: THREE.BufferGeometry; pack: THREE.BufferGeometry; staff: THREE.BufferGeometry; lamp: THREE.BufferGeometry } | null = null;
 
-const HN = 9, HS = 12, HLEN = 0.98;
+const HN = 9, HS = 14, HLEN = 0.98;
+/** Rings of the hat: a rolled wool brim, then two rings per segment so that stripes stay crisp. */
+const RINGS: { n: number; off: number; r: number; seg: number }[] = [{ n: 0, off: -0.085, r: 0.232, seg: -1 }, { n: 0, off: -0.078, r: 0.268, seg: -1 }, { n: 0, off: -0.035, r: 0.284, seg: -1 }, { n: 0, off: 0.006, r: 0.268, seg: -1 }, { n: 0, off: 0.02, r: 0.24, seg: -1 }];
+for (let i = 0; i < HN - 1; i++) for (const e of [0, 1]) RINGS.push({ n: i + e, off: 0, r: 0, seg: i });
 
 /** Our hero. Sculpted once, then posed every frame from the simulation state. */
 export class Tomte {
@@ -135,12 +138,12 @@ export class Tomte {
     this.lamp = mk(cache.lamp); this.lamp.position.set(0, 1.12, 0.2); this.staff.add(this.lamp);
     this.skiL = mk(skiGeo(SKIS[0])); this.skiR = mk(skiGeo(SKIS[0])); this.skiL.position.x = -0.15; this.skiR.position.x = 0.15; this.tilt.add(this.skiL, this.skiR);
     this.ball = mk(ballGeo(HATS[0], SKIS[0])); this.ball.visible = false; scene.add(this.ball);
-    const hg = new THREE.BufferGeometry(), nv = HN * (HS + 1);
+    const hg = new THREE.BufferGeometry(), nv = RINGS.length * (HS + 1);
     this.hatPos = new THREE.BufferAttribute(new Float32Array(nv * 3), 3); this.hatNor = new THREE.BufferAttribute(new Float32Array(nv * 3), 3);
     this.hatPos.setUsage(THREE.DynamicDrawUsage); this.hatNor.setUsage(THREE.DynamicDrawUsage);
     hg.setAttribute('position', this.hatPos); hg.setAttribute('normal', this.hatNor);
     hg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); hg.setAttribute('aX', new THREE.BufferAttribute(new Float32Array(nv * 2), 2));
-    const ix: number[] = []; for (let i = 0; i < HN - 1; i++) for (let j = 0; j < HS; j++) { const a = i * (HS + 1) + j, b = a + 1, c = a + HS + 1, d = c + 1; ix.push(a, b, d, a, d, c); }
+    const ix: number[] = []; for (let i = 0; i < RINGS.length - 1; i++) for (let j = 0; j < HS; j++) { const a = i * (HS + 1) + j, b = a + 1, c = a + HS + 1, d = c + 1; ix.push(a, b, d, a, d, c); }
     hg.setIndex(ix);
     this.hat = mk(hg); this.hat.frustumCulled = false; (this.hat.material as THREE.Material).side = THREE.DoubleSide;
     scene.add(this.root, this.hat);
@@ -153,13 +156,13 @@ export class Tomte {
   wear(h: Hat, s: Skis) {
     this.hatDef = h;
     const c = this.hat.geometry.getAttribute('color') as THREE.BufferAttribute, x = this.hat.geometry.getAttribute('aX') as THREE.BufferAttribute, a = new THREE.Color(), b = new THREE.Color();
-    for (let i = 0; i < HN; i++) for (let j = 0; j <= HS; j++) {
-      const k = i / (HN - 1), v = i * (HS + 1) + j;
-      a.set(h.base).lerp(b.set(h.tip), k);
-      if (h.stripe !== undefined && i % h.every! === h.every! - 1) a.set(h.stripe);
-      if (i === 0) a.set(h.band);
-      c.setXYZ(v, a.r, a.g, a.b); x.setXY(v, (h.glow ?? 0) * (0.4 + 0.6 * k), 0.15);
-    }
+    RINGS.forEach((q, i) => {
+      for (let j = 0; j <= HS; j++) {
+        const k = Math.max(0, q.n) / (HN - 1), v = i * (HS + 1) + j; a.set(h.base).lerp(b.set(h.tip), k);
+        if (q.seg < 0) a.set(h.band); else if (h.stripe !== undefined && (h.dots ? (j + q.seg * 2) % 4 === 0 && q.seg % 2 === 0 : q.seg % h.every! === h.every! - 1)) a.set(h.stripe);
+        c.setXYZ(v, a.r, a.g, a.b); x.setXY(v, q.seg < 0 ? 0 : (h.glow ?? 0) * (0.4 + 0.6 * k), 0.15);
+      }
+    });
     c.needsUpdate = x.needsUpdate = true;
     if (s !== this.skiDef) { this.skiDef = s; const g = skiGeo(s); this.skiL.geometry.dispose(); this.skiL.geometry = g; this.skiR.geometry = g; }
     this.ball.geometry.dispose(); this.ball.geometry = ballGeo(this.hatDef, s);
@@ -259,16 +262,19 @@ export class Tomte {
     // Skin the chain.
     this.hat.position.copy(base);
     const T = this.f, N = this.u, B = this.r; N.set(-Math.cos(p.yaw), 0, -Math.sin(p.yaw)).negate();
-    const flat = 1 - this.crouch * 0.1;
-    for (let i = 0; i < HN; i++) {
-      const a = ch[Math.max(0, i - 1)], b = ch[Math.min(HN - 1, i + 1)], k = i / (HN - 1);
-      T.copy(b).sub(a).normalize(); if (i === 0) T.lerp(up.copy(tip).sub(base).normalize(), 0.8).normalize();
-      N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N);
-      const rad = (i === 0 ? 0.262 : lerp(0.243, 0.022, Math.pow(k, 0.86))) * flat * (i === HN - 1 ? 1.6 : 1);
+    const flat = 1 - this.crouch * 0.1; let node = -1;
+    for (let r = 0; r < RINGS.length; r++) {
+      const q = RINGS[r], i = q.n, k = i / (HN - 1);
+      if (i !== node) {
+        const a = ch[Math.max(0, i - 1)], b = ch[Math.min(HN - 1, i + 1)]; node = i;
+        T.copy(b).sub(a).normalize(); if (i === 0) T.lerp(up.copy(tip).sub(base).normalize(), 0.8).normalize();
+        N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N);
+      }
+      const rad = (q.r || lerp(0.246, 0.022, Math.pow(k, 0.86))) * flat * (i === HN - 1 ? 1.6 : 1), slope = q.seg < 0 ? (q.off + 0.035) * 14 : 0.25;
       for (let j = 0; j <= HS; j++) {
-        const an = (j / HS) * TAU, cs = Math.cos(an), sn = Math.sin(an), nx = N.x * cs + B.x * sn, ny = N.y * cs + B.y * sn, nz = N.z * cs + B.z * sn, w = i * (HS + 1) + j, off = i === 0 ? -0.07 : 0;
-        this.hatPos.setXYZ(w, ch[i].x - base.x + nx * rad + T.x * off, ch[i].y - base.y + ny * rad + T.y * off, ch[i].z - base.z + nz * rad + T.z * off);
-        this.hatNor.setXYZ(w, nx + T.x * 0.25, ny + T.y * 0.25, nz + T.z * 0.25);
+        const an = (j / HS) * TAU, cs = Math.cos(an), sn = Math.sin(an), nx = N.x * cs + B.x * sn, ny = N.y * cs + B.y * sn, nz = N.z * cs + B.z * sn, w = r * (HS + 1) + j, c = ch[i], o = q.off;
+        this.hatPos.setXYZ(w, c.x - base.x + nx * rad + T.x * o, c.y - base.y + ny * rad + T.y * o, c.z - base.z + nz * rad + T.z * o);
+        this.hatNor.setXYZ(w, nx + T.x * slope, ny + T.y * slope, nz + T.z * slope);
       }
     }
     this.hatPos.needsUpdate = this.hatNor.needsUpdate = true;

@@ -22,14 +22,15 @@ export class Tracks {
       depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true,
       vertexShader: `attribute vec3 aD; varying vec3 vD; void main(){ vD = aD; gl_Position = projectionMatrix * vec4(position, 1.0); }`,
       // vD.x runs -1..1 across the groove; vD.y is depth; vD.z = 1 for round dents.
-      fragmentShader: `varying vec3 vD; void main(){ float a = 1.0 - smoothstep(0.62, 1.0, abs(vD.x)); gl_FragColor = vec4(vec3(a * vD.y), 1.0); }`,
+      fragmentShader: `varying vec3 vD; void main(){ float a = 1.0 - smoothstep(0.3, 1.0, abs(vD.x)); gl_FragColor = vec4(vec3(a * vD.y), 1.0); }`,
     });
     const m = new THREE.Mesh(this.geo, press); m.frustumCulled = false; this.scene.add(m);
     env.uTrack.value = this.rt.texture;
   }
 
-  private quad(ax: number, az: number, bx: number, bz: number, w: number, depth: number) {
-    const S = Tracks.SIZE, dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = (-dz / l) * w, nz = (dx / l) * w;
+  private quad(ax: number, az: number, bx: number, bz: number, w: number, depth: number, w0 = w, depth0 = depth) {
+    w += 0.05; w0 += 0.05; // room for a soft edge, or the texels show as a braid
+    const S = Tracks.SIZE, dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = (-dz / l) * w, nz = (dx / l) * w, mx = (-dz / l) * w0, mz = (dx / l) * w0;
     const ox = Math.floor(ax / S) * S, oz = Math.floor(az / S) * S;
     // Draw again on the other side when the groove crosses the edge of the tile.
     const xs = [0], zs = [0], lx = ax - ox, lz = az - oz, pad = w + l;
@@ -37,11 +38,12 @@ export class Tracks {
     for (const sx of xs) for (const sz of zs) {
       if (this.n >= Tracks.MAX) return;
       const o = this.n++ * 4, P = this.pos, D = this.dat, X = (v: number) => (v - ox + sx) / S, Z = (v: number) => (v - oz + sz) / S;
-      P.setXYZ(o, X(ax - nx), Z(az - nz), 0); P.setXYZ(o + 1, X(ax + nx), Z(az + nz), 0); P.setXYZ(o + 2, X(bx + nx), Z(bz + nz), 0); P.setXYZ(o + 3, X(bx - nx), Z(bz - nz), 0);
-      D.setXYZ(o, -1, depth, 0); D.setXYZ(o + 1, 1, depth, 0); D.setXYZ(o + 2, 1, depth, 0); D.setXYZ(o + 3, -1, depth, 0);
+      P.setXYZ(o, X(ax - mx), Z(az - mz), 0); P.setXYZ(o + 1, X(ax + mx), Z(az + mz), 0); P.setXYZ(o + 2, X(bx + nx), Z(bz + nz), 0); P.setXYZ(o + 3, X(bx - nx), Z(bz - nz), 0);
+      D.setXYZ(o, -1, depth0, 0); D.setXYZ(o + 1, 1, depth0, 0); D.setXYZ(o + 2, 1, depth, 0); D.setXYZ(o + 3, -1, depth, 0);
     }
   }
-  groove(ax: number, az: number, bx: number, bz: number, w: number, depth: number) { this.quad(ax, az, bx, bz, w, depth); }
+  /** Press a line into the snow; width and depth run from the start values to the end values. */
+  groove(ax: number, az: number, bx: number, bz: number, w0: number, w: number, depth0: number, depth: number) { this.quad(ax, az, bx, bz, w, depth, w0, depth0); }
   dent(x: number, z: number, r: number, depth: number) { this.quad(x, z - r, x, z + r, r, depth); this.quad(x, z - r * 0.6, x, z + r * 0.6, r * 0.6, depth * 1.4); }
   reset() { this.first = true; }
 

@@ -111,8 +111,18 @@ const P = (x: number, y: number, z: number): V3 => ({ x, y, z });
 
 // -------------------------------------------------------------------- trees
 
-export function spruce(seed: number, near: boolean): THREE.BufferGeometry {
-  const r = new Rng(seed), b = new Builder(), H = 7, tiers = near ? 8 : 4, m = near ? 7 : 4;
+/** Trees and stones come in three weights: close by, middle distance, and a few triangles for the horizon. */
+export type Lod = 0 | 1 | 2;
+
+export function spruce(seed: number, lod: Lod): THREE.BufferGeometry {
+  const near = lod === 0, r = new Rng(seed), b = new Builder(), H = 7, tiers = near ? 8 : 4, m = near ? 7 : 4;
+  if (lod === 2) {
+    for (const [y0, R, h, sh] of [[0.7, 1.55, 3.4, 0.78], [2.9, 1.05, 2.7, 0.95], [4.8, 0.62, 2.1, 1.12]]) {
+      const top = b.vert(0, y0 + h, 0, 0, 1, 0, { c: 0x2b4a40, snow: 0.95 }, sh), rim = [0, 1, 2, 3, 4].map((i) => { const a = i * TAU / 5 + y0, q = Math.cos(a), w = Math.sin(a); return b.vert(q * R, y0, w * R, q * 0.8, 0.6, w * 0.8, { c: 0x30554a, snow: 0.72 }, sh); });
+      for (let i = 0; i < 5; i++) b.tri(top, rim[(i + 1) % 5], rim[i]);
+    }
+    return b.build();
+  }
   const lean = r.range(-0.12, 0.12);
   b.tube([P(0, -0.6, 0), P(lean * 0.3, 2, 0), P(lean, H * 0.93, 0)], [0.19, 0.14, 0.03], near ? 6 : 3, { c: 0x3b2a22 }, false);
   for (let t = 0; t < tiers; t++) {
@@ -131,7 +141,8 @@ export function spruce(seed: number, near: boolean): THREE.BufferGeometry {
 }
 
 /** Old, crooked forest pines, the kind trolls sit under. */
-export function pine(seed: number, near: boolean): THREE.BufferGeometry {
+export function pine(seed: number, lod: Lod): THREE.BufferGeometry {
+  const near = lod === 0; if (lod === 2) { const b = new Builder(); b.tube([P(0, -0.5, 0), P(0.1, 6, 0)], [0.42, 0.16], 3, { c: 0x4a332c }, false); for (const [x, y, z, q] of [[0.9, 4.2, 0.4, 1.5], [-0.7, 5.6, -0.3, 1.5], [0.1, 6.6, 0, 1.2]]) b.blob(x, y, z, q * 1.25, q * 0.5, q * 1.1, (_x, v) => ({ c: v > 0.1 ? 0x2f5443 : 0x182c2a, snow: 1 }), 0); return b.build(); }
   const r = new Rng(seed), b = new Builder(), H = 7.2, pts: V3[] = [], rad: number[] = [];
   let x = 0, z = 0;
   const n = near ? 7 : 4;
@@ -152,8 +163,9 @@ export function pine(seed: number, near: boolean): THREE.BufferGeometry {
   return b.build();
 }
 
-export function birch(seed: number, near: boolean): THREE.BufferGeometry {
-  const r = new Rng(seed), b = new Builder();
+export function birch(seed: number, lod: Lod): THREE.BufferGeometry {
+  const near = lod === 0, r = new Rng(seed), b = new Builder();
+  if (lod === 2) { b.tube([P(0, -0.4, 0), P(0, 4.8, 0)], [0.13, 0.05], 3, { c: 0xb8b2b2, snow: 0.2 }, false); for (let i = 0; i < 5; i++) { const a = i * 2.4, y = 1.9 + i * 0.6; b.tube([P(0, y, 0), P(Math.cos(a) * 1.5, y + 1.3, Math.sin(a) * 1.5)], [0.06, 0.03], 3, { c: 0x74646a, snow: 0.6 }, false); } return b.build(); }
   const grow = (o: V3, dx: number, dy: number, dz: number, L: number, rad: number, lvl: number) => {
     const mid = P(o.x + dx * L * 0.5 + r.range(-0.1, 0.1) * L * 0.4, o.y + dy * L * 0.52, o.z + dz * L * 0.5 + r.range(-0.1, 0.1) * L * 0.4), e = P(o.x + dx * L, o.y + dy * L, o.z + dz * L);
     b.tube([o, mid, e], [rad, rad * 0.78, rad * 0.5], lvl === 0 && near ? 6 : 3, (k) => ({ c: lvl === 0 ? (Math.floor(k * 23 + r.next() * 0.8) % 4 === 0 ? 0x2b2830 : 0xd9d6d2) : lvl === 1 ? 0x8d7f80 : 0x5a4448, snow: lvl ? 0.55 : 0.2 }), false);
@@ -288,9 +300,9 @@ export function snowman(): THREE.BufferGeometry {
   return b.build();
 }
 
-export function mushroom(): THREE.BufferGeometry {
+export function mushroom(lod: Lod = 0): THREE.BufferGeometry {
   const b = new Builder(), r = new Rng(4);
-  for (let i = 0; i < 5; i++) { const a = i * 1.35, d = i ? 0.34 : 0, h = i ? r.range(0.22, 0.42) : 0.62, x = Math.cos(a) * d, z = Math.sin(a) * d, s = h * 0.62; b.tube([P(x, -0.2, z), P(x * 1.05, h, z * 1.05)], [0.07, 0.045], 6, { c: 0x9fd8cf, glow: 0.12 }, false); b.blob(x * 1.05, h, z * 1.05, s, s * 0.5, s, (_a, y) => (y < -0.1 ? { c: 0x7ff5d6, glow: 0.85 } : { c: 0x2f8f8a, glow: 0.28, snow: 0.35 }), 2, (n) => (n.y < 0 ? 0.55 + 0.45 * (1 + n.y) : 1)); }
+  for (let i = 0; i < 5; i++) { const a = i * 1.35, d = i ? 0.34 : 0, h = i ? r.range(0.22, 0.42) : 0.62, x = Math.cos(a) * d, z = Math.sin(a) * d, s = h * 0.62; b.tube([P(x, -0.2, z), P(x * 1.05, h, z * 1.05)], [0.07, 0.045], 6, { c: 0x9fd8cf, glow: 0.12 }, false); b.blob(x * 1.05, h, z * 1.05, s, s * 0.5, s, (_a, y) => (y < -0.1 ? { c: 0x7ff5d6, glow: 0.85 } : { c: 0x2f8f8a, glow: 0.28, snow: 0.35 }), lod ? 0 : 1, (n) => (n.y < 0 ? 0.55 + 0.45 * (1 + n.y) : 1)); }
   return b.build();
 }
 

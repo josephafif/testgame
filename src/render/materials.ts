@@ -130,11 +130,13 @@ export function propMaterial(o: PropOpts = {}): THREE.ShaderMaterial {
       ${SHADOW_V}
       uniform float uTime;
       attribute vec3 color; attribute vec2 aX;
-      varying vec3 vW, vN, vC, vO; varying vec2 vX;
+      varying vec3 vW, vN, vC, vO; varying vec2 vX; varying float vI;
       void main() {
+        vI = 0.0;
         vec4 lp = vec4(position, 1.0); vec3 n = normal;
         vO = position;
         #ifdef USE_INSTANCING
+          vI = 1.0;
           mat3 im = mat3(instanceMatrix);
           lp = instanceMatrix * lp;
           n = normalize(im * n);
@@ -156,8 +158,10 @@ export function propMaterial(o: PropOpts = {}): THREE.ShaderMaterial {
       ${SHADOW_F}
       ${COMMON}
       uniform float uRim, uSnow, uGlowK, uFlash, uAlpha; uniform vec3 uTint;
-      varying vec3 vW, vN, vC, vO; varying vec2 vX;
+      varying vec3 vW, vN, vC, vO; varying vec2 vX; varying float vI;
       void main() {
+        // Scenery that brushes the lens dissolves, so the skier is never hidden.
+        if (vI > 0.5) { float q = smoothstep(1.6, 5.2, length(cameraPosition - vW)); if (q < 0.995 && q <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }
         vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
         vec3 V = normalize(cameraPosition - vW);
         #ifdef GHOST

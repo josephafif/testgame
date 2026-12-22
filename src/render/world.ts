@@ -55,7 +55,9 @@ class Chunk {
   }
 }
 
-interface Kind { near: THREE.InstancedMesh[]; far?: THREE.InstancedMesh[]; dynamic?: boolean }
+/** Models by distance: `near` in full, `mid` simplified, `far` a hint without a shadow. */
+interface Kind { near: THREE.InstancedMesh[]; mid?: THREE.InstancedMesh[]; far?: THREE.InstancedMesh[]; dynamic?: boolean }
+const every = (k: Kind) => [...k.near, ...(k.mid ?? []), ...(k.far ?? [])];
 
 /** Billboards that glow: sparks, flames and lantern halos. */
 class Glows {
@@ -119,14 +121,15 @@ export class World {
     this.index = new THREE.BufferAttribute(new Uint16Array(ix), 1);
     const inst = (g: THREE.BufferGeometry, n: number, mat: THREE.Material = this.prop, cast = true) => { const o = new THREE.InstancedMesh(g, mat, n); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; o.count = 0; this.group.add(o); return o; };
     const k = dense ? 1 : 0.6, S = this.propSway;
-    this.kinds.set('spruce', { near: [11, 22, 33].map((q) => inst(G.spruce(q, true), 260, S)), far: [11, 22].map((q) => inst(G.spruce(q, false), Math.round(1500 * k), S)) });
-    this.kinds.set('pine', { near: [4, 9].map((q) => inst(G.pine(q, true), 160, S)), far: [inst(G.pine(4, false), Math.round(900 * k), S)] });
-    this.kinds.set('birch', { near: [3, 7].map((q) => inst(G.birch(q, true), 160, S)), far: [inst(G.birch(3, false), 700, S)] });
+    this.kinds.set('spruce', { near: [11, 22, 33].map((q) => inst(G.spruce(q, 0), 140, S)), mid: [11, 22].map((q) => inst(G.spruce(q, 1), 620, S)), far: [inst(G.spruce(1, 2), Math.round(2600 * k), S, false)] });
+    this.kinds.set('pine', { near: [4, 9].map((q) => inst(G.pine(q, 0), 90, S)), mid: [inst(G.pine(4, 1), 420, S)], far: [inst(G.pine(1, 2), Math.round(1300 * k), S, false)] });
+    this.kinds.set('birch', { near: [3, 7].map((q) => inst(G.birch(q, 0), 70, S)), mid: [inst(G.birch(3, 1), 260, S)], far: [inst(G.birch(3, 2), 700, S, false)] });
     this.kinds.set('snag', { near: [inst(G.snag(6), 120)] });
-    this.kinds.set('rock', { near: [1, 2, 3].map((q) => inst(G.rock(q, 2), 150)), far: [1].map((q) => inst(G.rock(q, 1), 500)) });
+    this.kinds.set('rock', { near: [1, 2, 3].map((q) => inst(G.rock(q, 2), 110)), mid: [inst(G.rock(1, 1), 260)], far: [inst(G.rock(1, 0), 500, this.prop, false)] });
     this.kinds.set('icicle', { near: [inst(G.icicle(), 80)] });
     this.kinds.set('cabin', { near: [G.cabin(), G.cabin(0xb98a35), G.cabin(0x4a3a34)].map((g) => inst(g, 40)) });
-    for (const [t, g, n] of [['snowman', G.snowman(), 80], ['torch', G.torch(), 160], ['cairn', G.cairn(), 30], ['rune', G.rune(), 30], ['mushroom', G.mushroom(), 200], ['lantern', G.lanternPost(), 80], ['woodpile', G.woodpile(), 40], ['arch', G.arch(), 12]] as const) this.kinds.set(t, { near: [inst(g, n)] });
+    for (const [t, g, n] of [['snowman', G.snowman(), 80], ['torch', G.torch(), 160], ['cairn', G.cairn(), 30], ['rune', G.rune(), 30], ['lantern', G.lanternPost(), 80], ['woodpile', G.woodpile(), 40], ['arch', G.arch(), 12]] as const) this.kinds.set(t, { near: [inst(g, n)] });
+    this.kinds.set('mushroom', { near: [inst(G.mushroom(), 60)], mid: [inst(G.mushroom(1), 160, this.prop, false)] });
     this.kinds.set('deer', { near: [inst(G.deer(), 60)], dynamic: true });
     this.flags = new THREE.Mesh(G.flag(), this.prop); this.flags.visible = false; this.group.add(this.flags, this.glow.mesh);
     const bg = G.boulder();
@@ -170,17 +173,18 @@ export class World {
   }
 
   private fill(bk: number) {
-    for (const k of this.kinds.values()) { for (const q of k.near) q.count = 0; for (const q of k.far ?? []) q.count = 0; }
+    for (const k of this.kinds.values()) for (const q of every(k)) q.count = 0;
     this.glow.begin(); this.sparkIx.clear(); this.lamps.length = 0; this.where.clear();
     const c = this.course, last = bk + Math.ceil(this.ahead / Course.BUCKET);
     for (let b = bk - 3; b <= last; b++) {
-      const near = b - bk < 6;
+      const ahead = b - bk, cx = c.center((b + 0.5) * Course.BUCKET), reach = 55 + Math.max(0, ahead) * Course.BUCKET * 2.4;
       for (const o of c.objectsIn(b)) {
         if (o.gone) continue;
         const k = this.kinds.get(o.type); if (!k) continue;
-        const set = near || !k.far ? k.near : k.far, m = set[o.type === 'cabin' ? (o.v >= 2 || o.v < 0.62 ? 0 : o.v < 0.85 ? 1 : 2) : Math.floor(o.v * 997) % set.length];
+        const off = Math.abs(o.x - cx); if (off > reach) continue;
+        const near = ahead < 4 && off < 42, set = near || !k.mid ? k.near : ahead < 8 || !k.far ? k.mid : k.far, m = set[o.type === 'cabin' ? (o.v >= 2 || o.v < 0.62 ? 0 : o.v < 0.85 ? 1 : 2) : Math.floor(o.v * 997) % set.length];
         if (m.count >= m.instanceMatrix.count) continue;
-        this.place(o, m, m.count); if (near) this.where.set(o.id, { mesh: m, i: m.count }); m.count++;
+        this.place(o, m, m.count); if (near || !k.mid) this.where.set(o.id, { mesh: m, i: m.count }); m.count++;
         if (o.type === 'lantern') { const x = o.x - Math.cos(o.rot) * 0.82, z = o.z + Math.sin(o.rot) * 0.82, y = o.y + 2.62; this.glow.add(x, y, z, 1.5, 0.5, 0.25, 0.07, 2); this.lamps.push({ x, y, z, r: 1.7, g: 0.85, b: 0.3, R: 15, lamp: true }); }
         else if (o.type === 'cabin') { const s = Math.sin(o.rot), q = Math.cos(o.rot); this.lamps.push({ x: o.x - s * 5.2, y: o.y + 1.6, z: o.z - q * 5.2, r: 1.5, g: 0.75, b: 0.28, R: 14, lamp: true }); }
         else if (o.type === 'mushroom') { this.glow.add(o.x, o.y + 0.45 * o.s, o.z, 1.3 * o.s, 0.06, 0.3, 0.24, 2); this.lamps.push({ x: o.x, y: o.y + 0.7, z: o.z, r: 0.2, g: 1.0, b: 0.8, R: 9, lamp: true }); }
@@ -189,7 +193,7 @@ export class World {
       if (b - bk < 22) for (const s of c.sparksIn(b)) if (!s.taken) this.sparkIx.set(s.id, this.glow.add(s.x, s.y, s.z, s.big ? 0.95 : 0.56, s.big ? 1.0 : 1.0, s.big ? 0.74 : 0.55, s.big ? 0.3 : 0.13, 0));
     }
     this.glow.end();
-    for (const k of this.kinds.values()) for (const q of [...k.near, ...(k.far ?? [])]) q.instanceMatrix.needsUpdate = true;
+    for (const k of this.kinds.values()) for (const q of every(k)) if (q.count) q.instanceMatrix.needsUpdate = true;
   }
   /** Something changed that instances depend on: redo the window now. */
   refresh() { this.fill(this.lastFill); }

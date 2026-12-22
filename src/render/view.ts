@@ -29,7 +29,7 @@ export class View {
   readonly tomte: Tomte; readonly troll: TrollModel; private ghost: Tomte | null = null; private ghostP: Player | null = null; private ghostD: GhostPlayer | null = null;
   shot: Shot = 'title'; private shotT = 0; time = 0; game!: Game; private q: (typeof QUALITY)['high'];
   private camPos = new THREE.Vector3(); private camLook = new THREE.Vector3(); private camYaw = 0; private camY = 0; private camRoll = 0; private fov = 60; private trauma = 0; private fromPos = new THREE.Vector3(); private fromLook = new THREE.Vector3(); private back = 0;
-  lookBack = false; shakeOn = true; private roar = 0; private flash = 0; fade = 0; private lastPos: V3 = { x: 0, y: 0, z: 0 }; private pos: V3 = { x: 0, y: 0, z: 0 }; private puffT = 0; private sprayT = 0; private hush = 0; private pixel = 1; aspect = 1;
+  lookBack = false; shakeOn = true; /** Where on the screen the picture should be centred, as a fraction of its size. */ focus = { x: 0, y: 0 }; private foc = { x: 0, y: 0 }; /** 0 for the summit view, 1 for a close look at what the tomte is wearing. */ cabin = 0; private cab = 0; private roar = 0; private flash = 0; fade = 0; private lastPos: V3 = { x: 0, y: 0, z: 0 }; private pos: V3 = { x: 0, y: 0, z: 0 }; private trackW = 0.08; private trackD = 0.5; private puffT = 0; private sprayT = 0; private hush = 0; private pixel = 1; aspect = 1;
   private L = new THREE.Vector3(); private a = new THREE.Vector3(); private b = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement, readonly quality: Quality) {
@@ -37,7 +37,7 @@ export class View {
     this.ren = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.ren.toneMapping = THREE.NoToneMapping; this.ren.shadowMap.enabled = true; this.ren.shadowMap.type = THREE.PCFShadowMap; this.ren.info.autoReset = false;
     env.uNoise.value = makeNoiseTexture();
-    this.sky = new Sky(this.q.aurora); this.world = new World(this.q.ahead, this.q.dense); this.parts = new Particles(this.q.parts); this.snowfall = new Snowfall(this.q.flakes); this.tracks = new Tracks(quality === 'low' ? 512 : 1024);
+    this.sky = new Sky(this.q.aurora); this.world = new World(this.q.ahead, this.q.dense); this.parts = new Particles(this.q.parts); this.snowfall = new Snowfall(this.q.flakes); this.tracks = new Tracks(quality === 'high' ? 2048 : 1024);
     this.scene.add(this.sky.mesh, this.world.group, this.parts.mesh, this.snowfall.mesh, this.sun, this.sun.target);
     this.tomte = new Tomte(this.scene); this.troll = new TrollModel(this.scene); this.troll.root.scale.setScalar(1.6);
     this.troll.onSlam = (p) => this.slam(p);
@@ -60,6 +60,8 @@ export class View {
     if (ghost && ghost.length > 80) { this.ghost = new Tomte(this.scene, true); this.ghostP = new Player(g.course); this.ghostD = new GhostPlayer(ghost); }
   }
   wear(hat: string, skis: string) { this.tomte.wear(HATS.find((h) => h.id === hat) ?? HATS[0], SKIS.find((s) => s.id === skis) ?? SKIS[0]); }
+  /** Jump straight to a shot, without a camera move. */
+  jumpTo(s: Shot) { this.cut(s); this.foc.x = this.focus.x; this.foc.y = this.focus.y; this.cab = this.cabin; this.snapped = true; }
   cut(s: Shot) { this.fromPos.copy(this.camPos); this.fromLook.copy(this.camLook); this.shot = s; this.shotT = 0; }
   roarNow(t = 1.3) { this.roar = t; this.shake(0.7); }
   shake(v: number) { if (this.shakeOn) this.trauma = Math.min(1, this.trauma + v); }
@@ -140,19 +142,24 @@ export class View {
     if (p.boosting && dt > 0) for (let i = 0; i < 3; i++) { const l = this.tomte.lampWorld; this.parts.emit(l.x, l.y, l.z, p.vel.x * 0.72 + this.rnd(-1.2, 1.2), p.vel.y * 0.7 + this.rnd(0, 2), p.vel.z * 0.72, this.rnd(0.06, 0.2), this.rnd(0.25, 0.6), { kind: 1, r: 3.2, gr: 1.2, b: 0.22, g: -1.5, grow: -0.7, a: 1 }); }
 
     // Troll
-    const tr = this.troll, caught = this.shot === 'caught', gap = caught ? 13.5 : Math.max(5, t.gap), tz = this.shot === 'title' ? 30 : pos.z + gap, tx = this.shot === 'title' ? 1.5 : lerp(1.5, t.x, clamp(d / 40)), far = tz - pos.z;
+    const tr = this.troll, caught = this.shot === 'caught', gap = caught ? 13.5 : t.gap > 32 ? t.gap : lerp(10.5, 32, clamp((t.gap - 4) / 28)), // The body stays behind the lens; its hands reach past us.
+      tz = this.shot === 'title' ? 30 : pos.z + gap, tx = this.shot === 'title' ? 1.5 : lerp(1.5, t.x, clamp(d / 40)), far = tz - pos.z;
     this.roar = Math.max(0, this.roar - dt); tr.awake += ((this.shot === 'title' ? 0 : 1) - tr.awake) * damp(3.2, dt);
     const seen = this.shot !== 'chase' || far < 75 || this.back > 0.05; tr.root.visible = seen;
+    tr.faceVisible = this.shot !== 'chase' || this.back > 0.4 || tz - this.camPos.z > 9; tr.close = this.shot === 'chase' ? smoothstep(30, 14, t.gap) : 0;
     if (seen) { tr.root.position.set(tx, c.terrain(tx, -tz) - 1.6, tz); tr.root.rotation.x = -Math.atan(c.grade(-tz)) * 0.6; tr.root.rotation.y = caught ? 0 : -(pos.x - tx) * 0.02; tr.pose(dt, time, this.shot === 'title' || caught ? 0 : smoothstep(0, 1.6, this.shotT + (this.shot === 'chase' ? 9 : 0)), this.roar > 0 ? 1 : caught ? 0.55 : 0.12 + heat * 0.2, caught ? smoothstep(0.1, 0.6, this.shotT) : 0); }
-    this.avalanche(dt, tx, tz, this.shot === 'title' ? 0 : caught ? 0.25 : seen ? 1 : 0);
+    this.avalanche(dt, tx, tz, this.shot === 'title' || caught ? 0 : seen ? 1 : 0);
     if (this.shot === 'title' && Math.random() < dt * 5 && Math.sin(time * 1.1) > 0.3) this.parts.emit(tr.mouth.x + this.rnd(-1, 1), tr.mouth.y + 1.4, tr.mouth.z - 1, this.rnd(-0.4, 0.4), 0.4, -1.6, 0.6, 2.2, { grow: 2.6, g: -0.3, drag: 0.8, a: 0.28 });
 
     this.snowSpray(dt); this.parts.update(dt);
     // Press the skis into the snow.
     const lp = this.lastPos, moved = Math.hypot(pos.x - lp.x, pos.z - lp.z);
     if (moved > 0.04 && moved < 6) {
-      if (p.mode === 'ground') { const rx = Math.cos(p.yaw), rz = Math.sin(p.yaw), w = 0.075 + Math.abs(p.slip) * 0.34 + p.brake * 0.2, dep = 0.55 * (1 - p.ice * 0.6); for (const s of [-0.15, 0.15]) this.tracks.groove(lp.x + rx * s, lp.z + rz * s, pos.x + rx * s, pos.z + rz * s, w, dep); }
-      else if (p.mode === 'tumble' && pos.y < c.terrain(pos.x, d) + 0.4) this.tracks.groove(lp.x, lp.z, pos.x, pos.z, 0.35 + p.ball * 0.5, 0.75);
+      const w0 = this.trackW, d0 = this.trackD;
+      if (p.mode === 'ground') {
+        const rx = Math.cos(p.yaw), rz = Math.sin(p.yaw), k = damp(16, dt); this.trackW += (0.075 + Math.abs(p.slip) * 0.34 + p.brake * 0.2 - w0) * k; this.trackD += (0.55 * (1 - p.ice * 0.6) - d0) * k;
+        for (const s of [-0.15, 0.15]) this.tracks.groove(lp.x + rx * s, lp.z + rz * s, pos.x + rx * s, pos.z + rz * s, w0, this.trackW, d0, this.trackD);
+      } else if (p.mode === 'tumble' && pos.y < c.terrain(pos.x, d) + 0.4) { this.trackW = 0.35 + p.ball * 0.5; this.tracks.groove(lp.x, lp.z, pos.x, pos.z, w0, this.trackW, 0.75, 0.75); }
     }
     if (moved > 0.04) { lp.x = pos.x; lp.y = pos.y; lp.z = pos.z; }
     this.tracks.update(this.ren, pos.x, pos.z);
@@ -188,11 +195,16 @@ export class View {
 
     const wide = clamp((this.aspect - 0.9) / 0.9);
     const title = (P: THREE.Vector3, Q: THREE.Vector3) => { const s = Math.sin(this.time * 0.22), y = c.terrain(0, 0); P.set(lerp(-0.6, -2.7, wide) + s * 0.25, y + 0.72 + Math.sin(this.time * 0.31) * 0.06, lerp(-6.6, -4.5, wide)); Q.set(lerp(0.4, -1.35, wide), y + lerp(3.3, 2.1, wide), 6); };
-    if (this.shot === 'title') { title(a, l); fov = lerp(62, 44, wide); roll = 0; this.camPos.copy(a); this.camLook.copy(l); this.fov = fov; }
-    else if (this.shot === 'intro') { // Swing round the shoulder as the troll wakes.
+    this.cab += (this.cabin - this.cab) * k(5); this.foc.x += (this.focus.x - this.foc.x) * k(6); this.foc.y += (this.focus.y - this.foc.y) * k(6);
+    if (this.shot === 'title') {
+      title(a, l); fov = lerp(62, 44, wide); roll = 0;
+      if (this.cab > 0.002) { const e = smoothstep(0, 1, this.cab), y = c.terrain(0, 0), s = Math.sin(this.time * 0.5) * 0.5; a.lerp(this.L.set(lerp(-1.5, -0.9, wide) + s, y + 1.15, lerp(-6.1, -3.5, wide)), e); l.lerp(this.L.set(0, y + lerp(0.95, 0.82, wide), 0), e); fov = lerp(fov, 40, e); } this.camPos.copy(a); this.camLook.copy(l); this.fov = fov;
+    } else if (this.shot === 'intro') { // Swing round the shoulder as the troll wakes.
       const t = clamp(this.shotT / 1.9), e = t * t * (3 - 2 * t); const ang = lerp(Math.atan2(this.fromPos.x - pos.x, this.fromPos.z - pos.z), 0, e), r0 = Math.hypot(this.fromPos.x - pos.x, this.fromPos.z - pos.z), r = lerp(r0, dist, e) + Math.sin(e * 3.14) * 0.8;
       this.L.set(pos.x + Math.sin(ang) * r, lerp(this.fromPos.y, a.y, e), pos.z + Math.cos(ang) * r); a.copy(this.L); l.lerpVectors(this.fromLook, l, smoothstep(0.35, 1, t)); fov = lerp(this.fov, fov, e); this.camPos.copy(a); this.camLook.copy(l); if (t >= 1) { this.shot = 'chase'; this.shotT = 0; }
-    } else if (this.shot === 'caught') { const e = smoothstep(0, 1.0, this.shotT), o = this.shotT * 0.05; this.L.set(pos.x - lerp(4.6, 3.6, tall) + o * 4, pos.y + 1.1, pos.z - 8.5 - tall * 5); a.lerpVectors(this.fromPos, this.L, e); l.lerpVectors(this.fromLook, this.L.set(pos.x + (wide > 0.3 ? -2.6 : 0), pos.y + 4.2 + tall * 1.5, pos.z + 6), e); fov = 56 + tall * 10; this.camPos.copy(a); this.camLook.copy(l); }
+    } else if (this.shot === 'caught') { // Round to the front, to see what everyone was running from.
+      const e = smoothstep(0, 1, clamp(this.shotT / 1.25)), side = wide > 0.3 ? 1 : 0.35, f = this.fromPos, a0 = Math.atan2(f.x - pos.x, f.z - pos.z), a1 = -2.86 - (1 - side) * 0.12 - this.shotT * 0.012, ang = lerp(a0 > 1 ? a0 - 6.283 : a0, a1, e), r = lerp(Math.hypot(f.x - pos.x, f.z - pos.z), 8.6 + tall * 5.5, e);
+      a.set(pos.x + Math.sin(ang) * r, lerp(f.y, pos.y + 1.0, e) + Math.sin(e * 3.14) * 0.6, pos.z + Math.cos(ang) * r); l.lerpVectors(this.fromLook, this.L.set(pos.x, pos.y + 5.0 + tall * 3, pos.z + 6), smoothstep(0, 0.75, e)); fov = 58 + tall * 10; this.camPos.copy(a); this.camLook.copy(l); }
     else if (this.snapped) { this.camPos.copy(a); this.camLook.copy(l); this.snapped = false; }
     else { this.camPos.x += (a.x - this.camPos.x) * k(20); this.camPos.y += (a.y - this.camPos.y) * k(16); this.camPos.z = a.z; this.camLook.lerp(l, k(14)); this.camLook.z = l.z; if (this.back > 0.01) { this.camPos.copy(a); this.camLook.copy(l); } }
     const ground = c.surface(this.camPos.x, this.camPos.z, this.camPos.y) + (this.shot === 'chase' ? 0.95 : 0.35); if (this.camPos.y < ground) this.camPos.y = ground;
@@ -200,7 +212,7 @@ export class View {
     const sh = this.trauma * this.trauma + (this.shot === 'chase' && this.shakeOn ? heat * heat * 0.05 : 0), T = this.time * 31;
     this.cam.position.copy(this.camPos); this.cam.position.x += Math.sin(T * 1.1) * sh * 0.32; this.cam.position.y += Math.sin(T * 1.37 + 1) * sh * 0.3;
     this.cam.up.set(0, 1, 0); this.cam.lookAt(this.camLook); this.cam.rotateZ(this.camRoll + Math.sin(T * 0.9 + 2) * sh * 0.05); this.cam.rotateX(Math.sin(T * 1.7) * sh * 0.018);
-    this.cam.fov = this.fov; this.cam.updateProjectionMatrix();
+    this.cam.fov = this.fov; if (Math.abs(this.foc.x) + Math.abs(this.foc.y) > 0.001) this.cam.setViewOffset(1000 * this.aspect, 1000, -this.foc.x * 1000 * this.aspect, -this.foc.y * 1000, 1000 * this.aspect, 1000); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix();
   }
   get exposure() { return grade.exposure; }
 }

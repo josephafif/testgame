@@ -24,7 +24,8 @@ export class Particles {
           vU = position.xy; vC = iCol; vS = iDat.y; vK = iDat.z;
           float c = cos(iDat.w), s = sin(iDat.w); vec2 q = mat2(c, -s, s, c) * position.xy;
           vec4 mv = viewMatrix * vec4(iPos, 1.0); mv.xy += q * iDat.x; vW = iPos;
-          gl_Position = iDat.x <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+          // A puff that drifts into the lens thins out instead of whiting out the picture.
+          vC.a *= smoothstep(0.6, 1.0, length(mv.xyz) / (iDat.x * 2.4 + 1.2)); gl_Position = iDat.x <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
         ${COMMON}
@@ -37,8 +38,10 @@ export class Particles {
           float a = smoothstep(1.0, 0.25, r + (nz - 0.5) * 1.1) * vC.a;
           vec3 V = normalize(cameraPosition - vW), R = normalize(cross(vec3(0.0, 1.0, 0.0), V)), U = cross(V, R);
           vec3 N = normalize(R * vU.x + U * vU.y + V * sqrt(max(0.0, 1.0 - r * r)) + (nz - 0.5) * 0.6);
+          // Powder glows with the light that has bounced around inside it, so it is never darker than the slope.
+          N = normalize(N * 0.42 + vec3(0.0, 0.75, 0.0) + uSunDir * 0.5);
           float back = pow(max(dot(-V, uSunDir), 0.0), 3.0);
-          vec3 c = vC.rgb * (lightAt(N, vW, 0.9, 0.6, 1.0) + uSunCol * back * 0.5);
+          vec3 c = vC.rgb * (lightAt(N, vW, 0.95, 0.5, 1.05) + uSunCol * back * 0.35);
           gl_FragColor = vec4(fogged(c, vW) * a, a);
         }`,
     });

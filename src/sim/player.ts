@@ -139,6 +139,7 @@ export class Player {
       s *= 1 - Math.abs(this.slip) * (0.42 + this.brake * 1.7) * dt;
       s -= (T.drag * (1 - tuck * 0.26) * s * s * (this.boosting ? 0.62 : 1) + T.friction * (1 - this.ice * 0.8)) * dt;
       if (this.boosting) s += 11 * dt;
+      else if (s > 9) s -= this.brake * Math.min(10, s * 0.34) * dt;
       const lim = this.boosting ? 50 : 42;
       if (s > lim) s -= (s - lim) * 2.2 * dt;
       // A tired start or a fresh tumble gets a helping push.
@@ -271,7 +272,8 @@ export class Player {
     const t = Math.hypot(v.x, v.y, v.z) || 1;
     let s = lerp(t, full, q === 'perfect' ? 0.42 : q === 'ok' ? 0.2 : 0);
     if (q === 'sketchy') s *= 0.72;
-    s = clamp(s, 9, 54);
+    // The hill takes the edge off a wild landing: speed above a brisk pace is only partly kept.
+    s = clamp(s > 36 ? 36 + (s - 36) * 0.42 : s, 9, 50);
     v.x *= s / t; v.y *= s / t; v.z *= s / t;
 
     // Whole flips and half spins count; the assist has already tidied up the remainder.

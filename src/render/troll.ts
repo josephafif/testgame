@@ -39,7 +39,7 @@ function hairGeo() {
     b.tube([{ x: x * 0.85, y: y + 0.3, z: z * 0.85 }, { x: x + ox, y: y - L * 0.35, z: z - 0.25 }, { x: x + ox * 1.4 + r.range(-0.2, 0.2), y: y - L, z: z - 0.15 }], [0.2, 0.15, 0.015], 5, { c, snow: 0.35 }, false);
   }
   for (let i = 0; i < 16; i++) { const a = r.range(-1, 1), x = a * 2.0, L = r.range(0.7, 1.9) * (1.2 - Math.abs(a) * 0.5); b.tube([{ x, y: 2.2, z: -3.0 + Math.abs(a) }, { x: x * 1.05, y: 1.8 - L * 0.4, z: -3.5 + Math.abs(a) }, { x: x + r.range(-0.2, 0.2), y: 1.6 - L, z: -3.2 + Math.abs(a) }], [0.36, 0.26, 0.02], 5, { c: r.pick([0x5c6b38, 0x4b5a32, 0x6b7340]), snow: 0.2 }, false); }
-  const tr = spruce(5, true), p = tr.getAttribute('position'), n = tr.getAttribute('normal'), co = tr.getAttribute('color'), ax = tr.getAttribute('aX'), ix = tr.getIndex()!;
+  const tr = spruce(5, 0), p = tr.getAttribute('position'), n = tr.getAttribute('normal'), co = tr.getAttribute('color'), ax = tr.getAttribute('aX'), ix = tr.getIndex()!;
   for (const [x, y, z, s, lean] of [[-2.2, 5.2, 2.2, 0.42, 0.25], [0.6, 5.6, 2.9, 0.55, -0.1], [2.6, 4.7, 2.3, 0.36, -0.3], [-0.6, 6.8, -0.9, 0.3, 0.1], [3.8, 3.8, 1.2, 0.3, -0.35], [-4.0, 3.9, 1.5, 0.33, 0.4]]) {
     const base = b.p.length / 3, cs = Math.cos(lean), sn = Math.sin(lean);
     for (let i = 0; i < p.count; i++) { const px = p.getX(i) * s, py = p.getY(i) * s; b.p.push(x + px * cs - py * sn, y + px * sn + py * cs, z + p.getZ(i) * s); b.n.push(n.getX(i) * cs - n.getY(i) * sn, n.getX(i) * sn + n.getY(i) * cs, n.getZ(i)); b.c.push(co.getX(i), co.getY(i), co.getZ(i)); b.x.push(ax.getX(i), ax.getY(i)); }
@@ -89,6 +89,11 @@ export class TrollModel {
   private torso = new THREE.Group(); private jaw: THREE.Mesh; private lids: THREE.Mesh[] = [];
   private arms: { sh: THREE.Group; el: THREE.Group; side: number; slam: number; down: boolean }[] = [];
   readonly mat: THREE.ShaderMaterial; private headMat: THREE.ShaderMaterial;
+  private face: THREE.Object3D[] = [];
+  /** With the camera between its arms, only the arms are drawn. */
+  set faceVisible(v: boolean) { for (const o of this.face) o.visible = v; }
+  /** 0..1: how tightly the arms close in on the prey. */
+  close = 0;
   awake = 0; open = 0; private phase = 0;
   readonly mouth = new THREE.Vector3(); readonly hands = [new THREE.Vector3(), new THREE.Vector3()];
   onSlam: (p: THREE.Vector3) => void = () => {};
@@ -97,10 +102,10 @@ export class TrollModel {
     const g = sculptTroll();
     this.mat = propMaterial({ rim: 0.6, snow: 1 }); this.headMat = propMaterial({ rim: 0.6, snow: 1 });
     const mk = (q: THREE.BufferGeometry, m = this.mat) => { const o = new THREE.Mesh(q, m); o.castShadow = o.receiveShadow = true; return o; };
-    const head = mk(g.head); this.jaw = mk(g.jaw); this.jaw.position.set(0, 2.25, -1.5);
-    this.torso.add(head, mk(g.hair), this.jaw); this.root.add(this.torso);
+    const head = mk(g.head), hair = mk(g.hair); this.jaw = mk(g.jaw); this.jaw.position.set(0, 2.25, -1.5);
+    this.torso.add(head, hair, this.jaw); this.face.push(head, hair, this.jaw); this.root.add(this.torso);
     for (const side of [1, -1]) {
-      const eye = mk(g.eye, this.headMat), lid = mk(g.lid); eye.position.set(side * 1.08, 4.6, -3.42); eye.rotation.y = side * -0.12; eye.rotation.x = -0.12; lid.position.copy(eye.position); this.torso.add(eye, lid); this.lids.push(lid);
+      const eye = mk(g.eye, this.headMat), lid = mk(g.lid); eye.position.set(side * 1.08, 4.6, -3.42); eye.rotation.y = side * -0.12; eye.rotation.x = -0.12; lid.position.copy(eye.position); this.torso.add(eye, lid); this.lids.push(lid); this.face.push(eye, lid);
       const sh = new THREE.Group(), el = new THREE.Group(); sh.position.set(side * 4.6, 2.3, 0.6); sh.rotation.order = 'YXZ'; el.position.y = -4.6;
       sh.add(mk(g.upper)); const f = mk(g.fore); if (side < 0) f.scale.x = -1; el.add(f); sh.add(el); this.torso.add(sh);
       this.arms.push({ sh, el, side, slam: 0, down: false });
@@ -122,7 +127,7 @@ export class TrollModel {
       const p = this.phase + (q.side > 0 ? 0 : Math.PI), up = Math.sin(p), fw = Math.cos(p), rest = 1 - gait;
       // Swimming down the slope: reach up and over, slam, drag.
       const shX = lerp(0.9, 1.5 + up * 0.95 + (up > 0 ? up * 0.5 : 0), gait), elX = lerp(0.5, 0.35 + clamp(-fw * 0.6 + 0.3) * 0.9, gait);
-      q.sh.rotation.set(lerp(shX, 1.75, grab), q.side * lerp(-0.1 - rest * 0.45, 0.32, grab), q.side * lerp(0.3 + rest * 0.15, 0.1, grab)); q.el.rotation.x = lerp(elX, 0.6, grab); q.el.rotation.z = 0;
+      q.sh.rotation.set(lerp(shX, 1.75, grab), q.side * lerp(-0.1 - rest * 0.45, 0.32, grab), q.side * lerp(lerp(0.3, 0.03, this.close) + rest * 0.15, 0.1, grab)); q.el.rotation.x = lerp(elX, 0.6, grab); q.el.rotation.z = 0;
       const down = up < -0.55; this.hands[i].set(0, -6.5, -0.8);
       q.el.updateWorldMatrix(true, false); q.el.localToWorld(this.hands[i]);
       if (down && !q.down && gait > 0.5) this.onSlam(this.hands[i]);
